@@ -175,6 +175,11 @@ export class Sauna extends EventEmitter<{ change: [] }> {
     return toNumber(this.frame?.data.humidity);
   }
 
+  /** What the last measurement said about the heater, with no age limit. */
+  get heatOn(): boolean | undefined {
+    return toBool(this.frame?.data.heatOn);
+  }
+
   get remainingSeconds(): number {
     const minutes = toNumber(this.frame?.data.remainingTime);
     if (!this.isOn || minutes === undefined || !this.frame || !this.frameIsRecent()) return 0;

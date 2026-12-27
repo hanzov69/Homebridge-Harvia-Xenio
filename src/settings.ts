@@ -13,7 +13,20 @@ export interface Settings {
   /** Fixed "ready" temperature, or undefined to use the target temperature. */
   readyTemperature: number | undefined;
   features: Record<FeatureKey, boolean>;
+  /** Undefined when no MQTT server is configured. */
+  mqtt: MqttSettings | undefined;
 }
+
+export interface MqttSettings {
+  url: string;
+  username: string;
+  password: string;
+  /** The first level of every topic, without a trailing slash. */
+  topic: string;
+}
+
+export const MQTT_PROTOCOLS = ['mqtt:', 'mqtts:', 'ws:', 'wss:'];
+export const DEFAULT_MQTT_TOPIC = 'harvia';
 
 /** Accessories that can be switched on or off, with their defaults. */
 export const FEATURE_DEFAULTS = {
@@ -62,5 +75,37 @@ export function parseSettings(config: Record<string, unknown>): Settings {
       ? undefined
       : clampedNumber(ready, 0, 30, MAX_TARGET_TEMP) || undefined,
     features,
+    mqtt: parseMqtt(config.mqtt),
+  };
+}
+
+/** The MQTT server address from the config, or undefined when it is missing or unusable. */
+export function mqttUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  try {
+    const url = new URL(value.trim());
+    return MQTT_PROTOCOLS.includes(url.protocol) && url.hostname !== '' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The base topic from the config: no wildcards, no empty levels, and never empty. */
+export function mqttTopic(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_MQTT_TOPIC;
+  const levels = value.split('/').map((level) => level.trim().replace(/[+#\s\u0000]/g, '_')).filter((level) => level !== '');
+  return levels.length > 0 ? levels.join('/') : DEFAULT_MQTT_TOPIC;
+}
+
+function parseMqtt(value: unknown): MqttSettings | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const config = value as Record<string, unknown>;
+  const url = mqttUrl(config.url);
+  if (!url) return undefined;
+  return {
+    url,
+    username: typeof config.username === 'string' ? config.username : '',
+    password: typeof config.password === 'string' ? config.password : '',
+    topic: mqttTopic(config.topic),
   };
 }

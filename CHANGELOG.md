@@ -4,6 +4,15 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 No version has been tried on a real sauna yet. They were tested against a stand-in for the Harvia cloud.
 
+## Unreleased
+
+### Added
+
+- Publishing to an MQTT server, for logging the sauna or for other home automation. Set the server under MQTT in the
+  plugin settings. Every value is published as its own retained topic under `harvia/<device id>/`, together with a
+  `state` topic that holds all of them as JSON, and `harvia/availability` says whether the plugin is connected. Nothing
+  is controlled through MQTT. The README lists the topics.
+
 ## 0.4.2 - 2026-12-26
 
 ### Fixed

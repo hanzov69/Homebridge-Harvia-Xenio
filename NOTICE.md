@@ -49,7 +49,7 @@ from scratch and does not contain its code.
 
 ## Installed dependencies
 
-These are installed separately by npm, under their own licences: `amazon-cognito-identity-js` (Apache-2.0) and `ws`
-(MIT).
+These are installed separately by npm, under their own licences: `amazon-cognito-identity-js` (Apache-2.0), `ws`
+(MIT) and `mqtt` (MIT).
 
 Harvia, Xenio and MyHarvia are names of Harvia. This project is not affiliated with or endorsed by Harvia.

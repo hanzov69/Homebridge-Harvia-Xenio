@@ -150,6 +150,35 @@ Turning off the accessory in the plugin settings only hides it. It does not chan
 | `pollSeconds` | `60` | Seconds between checks (30 to 600), next to the live updates |
 | `temperatureSensor`, `doorSensor`, `readySensor`, `remoteStartSensor`, `sessionTimer`, `light` | `true` | Show the accessory |
 | `fan`, `steamer`, `humiditySensor`, `aroma`, `dehumidifier`, `autoLight`, `autoFan`, `powerSwitch` | `false` | Show the accessory |
+| `mqtt.url` | | MQTT server, such as `mqtt://192.168.1.10:1883`. Empty means no MQTT |
+| `mqtt.username`, `mqtt.password` | | MQTT login, if the server needs one |
+| `mqtt.topic` | `harvia` | First level of every MQTT topic |
+
+## MQTT
+
+With a server address under MQTT in the settings, the plugin publishes the state of each sauna whenever it changes, for
+logging it with tools such as Telegraf or Node-RED, or for Home Assistant. Nothing is controlled through MQTT, and
+nothing is read from the server.
+
+Every topic is retained, so a reader that connects later gets the last value at once. Payloads are JSON: `true`,
+`82`, `"Sauna"`, or `null` when the plugin does not know the value.
+
+| Topic | Payload |
+|---|---|
+| `harvia/availability` | `online`, or `offline` when the plugin stops or loses the server |
+| `harvia/<device id>/state` | One JSON object with all of the values below |
+| `harvia/<device id>/name` | The sauna's name in the MyHarvia app |
+| `harvia/<device id>/reachable` | Whether the plugin has a recent state from Harvia |
+| `harvia/<device id>/on`, `ready`, `drying` | What the thermostat, Ready sensor and drying detection show |
+| `harvia/<device id>/heatOn` | Whether the last measurement reported heat |
+| `harvia/<device id>/doorOpen`, `canStartRemotely` | What the Door and Remote Start sensors show |
+| `harvia/<device id>/temperature`, `humidity` | Measurements in °C and % |
+| `harvia/<device id>/targetTemperature`, `targetHumidity` | Settings on the panel |
+| `harvia/<device id>/sessionMinutes`, `remainingSeconds` | Session length, and the time left while on |
+| `harvia/<device id>/light`, `fan`, `steamer`, `aroma`, `dehumidifier`, `autoLight`, `autoFan` | On/off settings |
+
+Values that did not change are not repeated. After a lost connection, everything is published again. Set `mqtt.topic`
+to replace the `harvia` level, for example `home/sauna`.
 
 ## Known limits
 

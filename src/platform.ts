@@ -3,6 +3,7 @@ import { ACCESSORY_LABELS, SaunaAccessory, type AccessoryKind } from './accessor
 import { HarviaClient, parseTelemetry } from './api/client.js';
 import { errorText } from './api/errors.js';
 import { RealtimeFeed } from './api/realtime.js';
+import { MqttPublisher } from './mqtt.js';
 import { Sauna } from './sauna.js';
 import { FEATURE_DEFAULTS, parseSettings, PLATFORM_NAME, PLUGIN_NAME, type FeatureKey, type Settings } from './settings.js';
 import { isObject, parseObject, type JsonObject } from './status.js';
@@ -19,6 +20,7 @@ export class HarviaXenioPlatform implements DynamicPlatformPlugin {
   private readonly client: HarviaClient;
   private readonly cached = new Map<string, PlatformAccessory>();
   private readonly saunas = new Map<string, Sauna>();
+  private readonly mqtt: MqttPublisher | undefined;
   private feeds: RealtimeFeed[] = [];
   private timer: NodeJS.Timeout | undefined;
   private failures = 0;
@@ -32,6 +34,16 @@ export class HarviaXenioPlatform implements DynamicPlatformPlugin {
   ) {
     this.settings = parseSettings(config);
     this.client = client ?? new HarviaClient(this.settings.username, this.settings.password);
+    if (this.settings.mqtt) {
+      this.mqtt = new MqttPublisher(this.settings.mqtt, {
+        info: (message) => log.info(`[MQTT] ${message}`),
+        warn: (message) => log.warn(`[MQTT] ${message}`),
+        error: (message) => log.error(`[MQTT] ${message}`),
+        debug: (message) => log.debug(`[MQTT] ${message}`),
+      });
+    } else if (isObject(config.mqtt) && typeof config.mqtt.url === 'string' && config.mqtt.url.trim() !== '') {
+      log.warn('The MQTT server address must start with mqtt://, mqtts://, ws:// or wss://. MQTT is off.');
+    }
     api.on('didFinishLaunching', () => this.launch());
     api.on('shutdown', () => this.shutdown());
   }
@@ -51,6 +63,7 @@ export class HarviaXenioPlatform implements DynamicPlatformPlugin {
       this.log.error('Enter your MyHarvia email and password in the plugin settings.');
       return;
     }
+    this.mqtt?.start();
     void this.poll();
   }
 
@@ -58,6 +71,7 @@ export class HarviaXenioPlatform implements DynamicPlatformPlugin {
     this.stopped = true;
     clearTimeout(this.timer);
     this.feeds.forEach((feed) => feed.stop());
+    void this.mqtt?.stop();
     this.saunas.forEach((sauna) => sauna.dispose());
   }
 
@@ -142,6 +156,7 @@ export class HarviaXenioPlatform implements DynamicPlatformPlugin {
     });
     sauna.setMaxListeners(50);
     this.saunas.set(id, sauna);
+    this.mqtt?.track(sauna);
 
     const kinds: AccessoryKind[] = ['thermostat', ...(Object.keys(FEATURE_DEFAULTS) as FeatureKey[])];
     for (const kind of kinds) {

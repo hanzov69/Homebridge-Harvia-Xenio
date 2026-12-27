@@ -81,6 +81,30 @@
         "type": "boolean",
         "default": false,
         "description": "Caution: a plain switch can be turned on by scenes and by requests such as \"turn on all the switches\"."
+      },
+      "mqtt": {
+        "title": "MQTT",
+        "type": "object",
+        "properties": {
+          "url": {
+            "title": "Server address",
+            "type": "string",
+            "placeholder": "mqtt://192.168.1.10:1883",
+            "description": "Starts with mqtt://, mqtts://, ws:// or wss://. Leave empty to switch MQTT off."
+          },
+          "username": { "title": "Username", "type": "string" },
+          "password": {
+            "title": "Password",
+            "type": "string",
+            "description": "Homebridge stores this as plain text."
+          },
+          "topic": {
+            "title": "Base topic",
+            "type": "string",
+            "default": "harvia",
+            "description": "Values are published under <base topic>/<device id>/, retained."
+          }
+        }
       }
     }
   },
@@ -97,6 +121,13 @@
         "temperatureSensor", "doorSensor", "readySensor", "remoteStartSensor", "sessionTimer", "light", "fan",
         "steamer", "humiditySensor", "aroma", "dehumidifier", "autoLight", "autoFan", "powerSwitch"
       ]
+    },
+    {
+      "type": "fieldset",
+      "title": "MQTT",
+      "expandable": true,
+      "description": "Publishes the sauna's state to an MQTT server for logging or other home automation. Nothing is controlled through MQTT.",
+      "items": ["mqtt.url", "mqtt.username", { "key": "mqtt.password", "type": "password" }, "mqtt.topic"]
     },
     { "type": "fieldset", "title": "Advanced", "expandable": true, "items": ["readyTemperature", "pollSeconds"] }
   ]

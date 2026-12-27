@@ -9,6 +9,7 @@ import { HarviaClient } from '../src/api/client.js';
 import { HarviaXenioPlatform } from '../src/platform.js';
 import { FEATURE_DEFAULTS } from '../src/settings.js';
 import { FakeHarvia, until } from './fake-harvia.js';
+import { FakeBroker } from './fake-mqtt.js';
 
 // Homebridge does not export its API class, and the point is to test against the real one.
 const homebridgeDir = dirname(createRequire(import.meta.url).resolve('homebridge'));
@@ -75,6 +76,34 @@ test('creates the default accessories, and nothing that could surprise', async (
   assert.equal(await get('thermostat', 'Thermostat', 'TargetHeatingCoolingState'), 0);
   assert.equal(await get('thermostat', 'Thermostat', 'TargetTemperature'), 80);
   assert.equal(await get('temperatureSensor', 'TemperatureSensor', 'CurrentTemperature'), 21);
+});
+
+test('publishes the state to MQTT when a server is configured', async () => {
+  const broker = new FakeBroker();
+  await broker.start();
+  try {
+    launch({ mqtt: { url: broker.url, topic: 'home/sauna' } });
+    await until(() => broker.retained.get('home/sauna/xenio-1/temperature') === '21', 'the first measurement on MQTT');
+    assert.equal(broker.retained.get('home/sauna/availability'), 'online');
+    assert.equal(broker.retained.get('home/sauna/xenio-1/on'), 'false');
+    await until(() => harvia.sockets.length === 4, 'the live feeds');
+    harvia.pushState({ active: 1, statusCodes: 14 });
+    harvia.pushTelemetry({ temperature: 82, heatOn: true, remainingTime: 90 });
+    await until(() => broker.retained.get('home/sauna/xenio-1/temperature') === '82', 'the measurement on MQTT');
+    assert.equal(broker.retained.get('home/sauna/xenio-1/on'), 'true');
+    assert.equal(JSON.parse(broker.retained.get('home/sauna/xenio-1/state')!).name, 'Sauna');
+    api.signalShutdown();
+    await until(() => broker.retained.get('home/sauna/availability') === 'offline', 'offline on shutdown');
+  } finally {
+    await broker.stop();
+  }
+});
+
+test('a wrong MQTT address is reported and leaves the rest working', async () => {
+  launch({ mqtt: { url: 'http://broker.local' } });
+  await until(() => harvia.sockets.length === 4, 'the live feeds');
+  assert.ok(logs.some((line) => line.includes('MQTT server address must start with')), logs.join(', '));
+  assert.equal(await get('thermostat', 'Thermostat', 'TargetTemperature'), 80);
 });
 
 test('every accessory reads and writes the right cloud field', async () => {
